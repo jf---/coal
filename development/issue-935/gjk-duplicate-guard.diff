@@ -1,0 +1,35 @@
+--- a/src/narrowphase/gjk.cpp
++++ b/src/narrowphase/gjk.cpp
+@@ -332,6 +332,32 @@
+       break;
+     }
+
++    // DIAGNOSTIC (coal#935), not a proposal: a support point already in the
++    // simplex cannot reduce the distance; projecting it only degenerates the
++    // simplex. Treat it as convergence, exactly as check C does.
++    {
++      const SolverScalar dup_tol =
++          16 * std::numeric_limits<SolverScalar>::epsilon();
++      bool duplicate = false;
++      for (vertex_id_t i = 0; i + 1 < curr_simplex.rank; ++i) {
++        const Vec3ps& v = curr_simplex.vertex[i]->w;
++        duplicate |= (v - w).squaredNorm() <=
++                     dup_tol * dup_tol * std::max(v.squaredNorm(), w.squaredNorm());
++      }
++      if (duplicate) {
++        removeVertex(simplices[current]);
++        if (current_gjk_variant != DefaultGJK) {
++          current_gjk_variant = DefaultGJK;
++          iterations_momentum_stop = iterations;
++          continue;
++        }
++        distance = rl - swept_sphere_radius;
++        status = (distance < tolerance) ? CollisionWithPenetrationInformation
++                                        : NoCollision;
++        break;
++      }
++    }
++
+     // This has been rewritten thanks to the excellent video:
+     // https://youtu.be/Qupqu1xe7Io
+     bool inside;

@@ -1,0 +1,29 @@
+diff --git a/src/narrowphase/support_functions.cpp b/src/narrowphase/support_functions.cpp
+index 451d27e0..ccd4d1e7 100644
+--- a/src/narrowphase/support_functions.cpp
++++ b/src/narrowphase/support_functions.cpp
+@@ -269,14 +269,10 @@ void getShapeSupport(const Cylinder* cylinder, const Vec3s& dir, Vec3s& support,
+   static const Scalar dummy_precision =
+       Eigen::NumTraits<Scalar>::dummy_precision();
+
+-  // The inflate value is simply to make the specialized functions with cylinder
+-  // have a preferred side for edge cases.
+-  constexpr Scalar inflate = 1 + Scalar(1e-10);
+-  Scalar half_h = cylinder->halfLength;
+-  Scalar r = cylinder->radius;
++  const Scalar half_h = cylinder->halfLength;
++  const Scalar r = cylinder->radius;
+
+   const bool dir_is_aligned_with_z = dir.head<2>().isZero(dummy_precision);
+-  if (dir_is_aligned_with_z) half_h *= inflate;
+
+   if (dir[2] > dummy_precision) {
+     support[2] = half_h;
+@@ -284,7 +280,6 @@ void getShapeSupport(const Cylinder* cylinder, const Vec3s& dir, Vec3s& support,
+     support[2] = -half_h;
+   } else {
+     support[2] = 0;
+-    r *= inflate;
+   }
+
+   if (dir_is_aligned_with_z) {
