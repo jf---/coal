@@ -89,3 +89,21 @@ BOOST_AUTO_TEST_CASE(oblique_plane_uses_extreme_corners) {
     BOOST_CHECK(bounds.overlap(slab));
   }
 }
+
+BOOST_AUTO_TEST_CASE(oblique_tangency_after_cancellation) {
+  // The upper corner (22,-21,1) lies on x+y=1. Comparing the rounded
+  // projections of 22 and -21 can put that corner outside the slab.
+  const Vec3s lower(18, -22, -1);
+  for (const Scalar sign : {-1, 1}) {
+    for (const Scalar width : {0, 1}) {
+      Plane plane(sign, sign, 0, (1 + width) * sign);
+      plane.setSweptSphereRadius(width * std::abs(plane.n.x()));
+      const auto touches = [&](Scalar x) {
+        return AABB(lower, Vec3s(x, -21, 1)).overlap(plane);
+      };
+      BOOST_CHECK(!touches(std::nextafter(Scalar(22), Scalar(21))));
+      BOOST_CHECK(touches(22));
+      BOOST_CHECK(touches(std::nextafter(Scalar(22), Scalar(23))));
+    }
+  }
+}
