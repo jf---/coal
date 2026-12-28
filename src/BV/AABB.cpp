@@ -39,6 +39,7 @@
 #include "coal/shape/geometric_shapes.h"
 #include "coal/collision_data.h"
 
+#include <cmath>
 #include <limits>
 
 namespace coal {
@@ -144,6 +145,46 @@ bool overlap(const Matrix3s& R0, const Vec3s& T0, const AABB& b1,
   return bb1.overlap(b2, request, sqrDistLowerBound);
 }
 
+namespace {
+// Is n.x - d - radius strictly positive? A rounded dot product can lose
+// a tangent corner when large projections cancel. Use the usual floating
+// point evaluation away from the boundary and determine the sign of the
+// roundoff terms too when the comparison is uncertain.
+bool beyondSlab(const Vec3s& n, const Vec3s& x, Scalar d, Scalar radius) {
+  const Scalar gap = (n.dot(x) - d) - radius;
+  const Scalar scale = n.cwiseAbs().dot(x.cwiseAbs()) + std::abs(d) + radius;
+  // Three products and four additions. Eight epsilons also cover rounding
+  // in the scale itself. This selects the calculation, not a contact margin.
+  const Scalar bound = 8 * std::numeric_limits<Scalar>::epsilon() * scale;
+  if (std::abs(gap) > bound) return gap > 0;
+
+  // Grow an expansion with TwoSum. At most two terms per product, then
+  // the offset and radius. The last nonzero component carries the sign.
+  Scalar terms[8];
+  int size = 0;
+  auto add = [&](Scalar value) {
+    int count = 0;
+    for (int i = 0; i < size; ++i) {
+      const Scalar sum = value + terms[i];
+      const Scalar part = sum - value;
+      const Scalar error = (value - (sum - part)) + (terms[i] - part);
+      if (error != 0) terms[count++] = error;
+      value = sum;
+    }
+    if (value != 0) terms[count++] = value;
+    size = count;
+  };
+  for (int axis = 0; axis < 3; ++axis) {
+    const Scalar product = n[axis] * x[axis];
+    add(std::fma(n[axis], x[axis], -product));
+    add(product);
+  }
+  add(-d);
+  add(-radius);
+  return size != 0 && terms[size - 1] > 0;
+}
+}  // namespace
+
 bool AABB::overlap(const Plane& p) const {
   // Select the extreme corners directly to preserve the stored bounds at
   // tangency. The box overlaps if its signed distances intersect the closed
@@ -151,7 +192,8 @@ bool AABB::overlap(const Plane& p) const {
   const Vec3s lower = (p.n.array() > 0).select(min_, max_);
   const Vec3s upper = (p.n.array() > 0).select(max_, min_);
   const Scalar radius = p.getSweptSphereRadius();
-  return p.n.dot(lower) - p.d <= radius && p.n.dot(upper) - p.d >= -radius;
+  return !beyondSlab(p.n, lower, p.d, radius) &&
+         !beyondSlab(-p.n, upper, -p.d, radius);
 }
 
 bool AABB::overlap(const Halfspace& hs) const {

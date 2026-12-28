@@ -123,7 +123,8 @@ class COAL_DLLAPI AABB {
     return true;
   }
 
-  /// @brief Check whether AABB overlaps a plane
+  /// @brief Check whether the box intersects the plane's closed slab.
+  /// Includes tangency and containment within its swept-sphere radius.
   bool overlap(const Plane& p) const;
 
   /// @brief Check whether AABB overlaps a halfspace
