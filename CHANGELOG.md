@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Boost::thread
 
 ### Fixed
+- Plane broadphase checks now include boxes wholly inside the swept-sphere margin and boxes touching either side of the plane.
 - Fix vertex index offsets in MeshLoader for scene nodes containing multiple meshes ([#910](https://github.com/coal-library/coal/pull/910))
 - Fix contacts made of GJK's early-stop placeholders (normal at `DBL_MAX`, point at infinity) when GJK early-stopped at a distance between `security_margin` and `security_margin + collision_distance_threshold`: GJK now early-stops only above the latter ([#915](https://github.com/coal-library/coal/pull/915))
 - Fix contacts missed by GJK with `PolyakAcceleration` or `NesterovAcceleration` when the momentum cancels the support direction, e.g. two aligned boxes overlapping by half their width: GJK now moves back to the classic version when that direction is shorter than its tolerance ([#938](https://github.com/coal-library/coal/pull/938))

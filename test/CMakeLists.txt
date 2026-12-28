@@ -93,6 +93,7 @@ if(NOT BUILD_STANDALONE_PYTHON_INTERFACE)
   add_coal_test(alloca alloca.cpp)
 
   # Broadphase
+  add_coal_test(aabb_plane aabb_plane.cpp)
   add_coal_test(broadphase broadphase.cpp)
   add_coal_test(broadphase_dynamic_AABB_tree broadphase_dynamic_AABB_tree.cpp)
   add_coal_test(broadphase_collision_1 broadphase_collision_1.cpp)

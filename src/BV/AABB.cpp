@@ -145,38 +145,13 @@ bool overlap(const Matrix3s& R0, const Vec3s& T0, const AABB& b1,
 }
 
 bool AABB::overlap(const Plane& p) const {
-  // Convert AABB to a (box, transform) representation and compute the support
-  // points in the directions normal and -normal.
-  // If both points lie on different sides of the plane, there is an overlap
-  // between the AABB and the plane. Otherwise, there is no overlap.
-  const Vec3s halfside = (this->max_ - this->min_) / 2;
-  const Vec3s center = (this->max_ + this->min_) / 2;
-
-  const Vec3s support1 = (p.n.array() > 0).select(halfside, -halfside) + center;
-  const Vec3s support2 =
-      ((-p.n).array() > 0).select(halfside, -halfside) + center;
-
-  const Scalar dist1 = p.n.dot(support1) - p.d;
-  const Scalar dist2 = p.n.dot(support2) - p.d;
-  const int sign1 = (dist1 > 0) ? 1 : -1;
-  const int sign2 = (dist2 > 0) ? 1 : -1;
-
-  if (p.getSweptSphereRadius() > 0) {
-    if (sign1 != sign2) {
-      // Supports are on different sides of the plane. There is an overlap.
-      return true;
-    }
-    // Both supports are on the same side of the plane.
-    // We now need to check if they are on the same side of the plane inflated
-    // by the swept-sphere radius.
-    const Scalar ssr_dist1 = std::abs(dist1) - p.getSweptSphereRadius();
-    const Scalar ssr_dist2 = std::abs(dist2) - p.getSweptSphereRadius();
-    const int ssr_sign1 = (ssr_dist1 > 0) ? 1 : -1;
-    const int ssr_sign2 = (ssr_dist2 > 0) ? 1 : -1;
-    return ssr_sign1 != ssr_sign2;
-  }
-
-  return (sign1 != sign2);
+  // Select the extreme corners directly to preserve the stored bounds at
+  // tangency. The box overlaps if its signed distances intersect the closed
+  // slab [-radius, radius], even when the box lies wholly inside it.
+  const Vec3s lower = (p.n.array() > 0).select(min_, max_);
+  const Vec3s upper = (p.n.array() > 0).select(max_, min_);
+  const Scalar radius = p.getSweptSphereRadius();
+  return p.n.dot(lower) - p.d <= radius && p.n.dot(upper) - p.d >= -radius;
 }
 
 bool AABB::overlap(const Halfspace& hs) const {
