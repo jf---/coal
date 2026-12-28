@@ -152,11 +152,21 @@ namespace {
 // roundoff terms too when the comparison is uncertain.
 bool beyondSlab(const Vec3s& n, const Vec3s& x, Scalar d, Scalar radius) {
   const Scalar gap = (n.dot(x) - d) - radius;
+  // A zero gap in the narrow phase is a contact, even if normalization
+  // rounded the stored normal and offset in slightly different directions.
+  if (gap <= 0) return false;
   const Scalar scale = n.cwiseAbs().dot(x.cwiseAbs()) + std::abs(d) + radius;
   // Three products and four additions. Eight epsilons also cover rounding
   // in the scale itself. This selects the calculation, not a contact margin.
   const Scalar bound = 8 * std::numeric_limits<Scalar>::epsilon() * scale;
-  if (std::abs(gap) > bound) return gap > 0;
+  // Near the exponent limits, scale all lengths by the same power of two.
+  // Leave room for the five summands at the top and the low product bits
+  // at the bottom. This also handles a sum that overflowed above.
+  constexpr int digits = std::numeric_limits<Scalar>::digits;
+  constexpr Scalar low = (std::numeric_limits<Scalar>::min)() /
+                         std::numeric_limits<Scalar>::epsilon();
+  if (scale >= low && gap > bound) return true;
+  const int shift = !std::isfinite(scale) ? -3 : (scale < low ? 2 * digits : 0);
 
   // Grow an expansion with TwoSum. At most two terms per product, then
   // the offset and radius. The last nonzero component carries the sign.
@@ -175,17 +185,20 @@ bool beyondSlab(const Vec3s& n, const Vec3s& x, Scalar d, Scalar radius) {
     size = count;
   };
   for (int axis = 0; axis < 3; ++axis) {
-    const Scalar product = n[axis] * x[axis];
-    add(std::fma(n[axis], x[axis], -product));
+    if (n[axis] == 0) continue;
+    const Scalar coordinate = shift ? std::scalbn(x[axis], shift) : x[axis];
+    const Scalar product = n[axis] * coordinate;
+    add(std::fma(n[axis], coordinate, -product));
     add(product);
   }
-  add(-d);
-  add(-radius);
+  add(shift ? std::scalbn(-d, shift) : -d);
+  add(shift ? std::scalbn(-radius, shift) : -radius);
   return size != 0 && terms[size - 1] > 0;
 }
 }  // namespace
 
 bool AABB::overlap(const Plane& p) const {
+  if ((min_.array() > max_.array()).any()) return false;
   // Select the extreme corners directly to preserve the stored bounds at
   // tangency. The box overlaps if its signed distances intersect the closed
   // slab [-radius, radius], even when the box lies wholly inside it.
