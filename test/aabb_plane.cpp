@@ -36,6 +36,7 @@
 #include <boost/test/included/unit_test.hpp>
 
 #include <cmath>
+#include <limits>
 
 #include "coal/BV/AABB.h"
 #include "coal/shape/geometric_shapes.h"
@@ -105,5 +106,30 @@ BOOST_AUTO_TEST_CASE(oblique_tangency_after_cancellation) {
       BOOST_CHECK(touches(22));
       BOOST_CHECK(touches(std::nextafter(Scalar(22), Scalar(23))));
     }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(plane_keeps_narrow_phase_tangency) {
+  // Normalizing the equation can round the offset and coefficients in
+  // different directions. The broad phase must keep a narrow-phase hit.
+  const Vec3s corner(1, 1, 1);
+  const AABB bounds(corner, Vec3s(2, 2, 2));
+  for (const Scalar sign : {-1, 1}) {
+    const Plane plane(sign, 2 * sign, 2 * sign, 5 * sign);
+    BOOST_CHECK_EQUAL(plane.signedDistance(corner), 0);
+    BOOST_CHECK(bounds.overlap(plane));
+  }
+}
+
+BOOST_AUTO_TEST_CASE(plane_at_exponent_limits) {
+  const Scalar large = std::numeric_limits<Scalar>::max();
+  const Scalar small = std::numeric_limits<Scalar>::min();
+  for (const Scalar sign : {-1, 1}) {
+    const Plane diagonal(sign, sign, 0, 0);
+    BOOST_CHECK(!AABB().overlap(diagonal));
+    const Vec3s outside(large, large, 0);
+    BOOST_CHECK(!AABB(outside, outside).overlap(diagonal));
+    const Vec3s tangent(small, small, -2 * small);
+    BOOST_CHECK(AABB(tangent, tangent).overlap(Plane(sign, sign, sign, 0)));
   }
 }
